@@ -1,5 +1,7 @@
 # Socket Programming: TCP & UDP Client/Server (C++ and Python)
 
+[![CI](https://github.com/Shalev-Avraham/socket-programming-tcp-udp/actions/workflows/ci.yml/badge.svg)](https://github.com/Shalev-Avraham/socket-programming-tcp-udp/actions/workflows/ci.yml)
+
 Client/server pairs over **UDP** and **TCP**, written twice: in **C++ with the POSIX socket API** (built with `g++` on Linux/WSL) and in **Python** with the `socket` module.
 
 ## What it shows
@@ -16,6 +18,16 @@ Key ideas:
 - **UDP vs. TCP**: datagrams with no connection and no delivery guarantee, versus a reliable, ordered byte stream set up by a handshake.
 - **Byte order**: ports and addresses go on the wire in network byte order (big-endian), so the code converts them with `htons` and `inet_addr`.
 - **Server lifecycle**: the listening socket only accepts connections, and `accept()` returns a new socket for each client.
+
+## Robustness details
+
+- `recv`/`recvfrom` fill a byte buffer, not a C string. The code reads at most `sizeof(buffer) - 1` bytes and adds the `'\0'` itself before printing.
+- Every failed system call (`socket`, `bind`, `listen`, `accept`, `connect`) prints `perror` and exits with a non-zero code instead of carrying on with an invalid descriptor.
+- Lengths use `ssize_t`/`socklen_t`, the types the POSIX API actually returns and expects.
+
+## CI
+
+On every push, GitHub Actions compiles every C++ file with `-Wall -Wextra -Werror`, then starts each server, runs its client against it on the loopback interface, and checks the echoed reply (C++ and Python, TCP and UDP).
 
 ## Run it (Linux / WSL)
 

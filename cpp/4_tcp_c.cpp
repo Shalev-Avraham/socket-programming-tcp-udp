@@ -16,6 +16,7 @@ int main() {
     int sock = socket(AF_INET, SOCK_STREAM, 0);
     if (sock < 0) {
         perror("error creating socket");
+        return 1;
     }
 
     struct sockaddr_in sin;
@@ -26,33 +27,36 @@ int main() {
     // Establish a connection with the server (TCP Handshake)
     if (connect(sock, (struct sockaddr *) &sin, sizeof(sin)) < 0) {
         perror("error connecting to server");
+        close(sock);
+        return 1;
     }
 
     char data_addr[] = "Im a message";
-    int data_len = strlen(data_addr);
+    size_t data_len = strlen(data_addr);
     // Send the data through the established connection
-    int sent_bytes = send(sock, data_addr, data_len, 0);
-
+    ssize_t sent_bytes = send(sock, data_addr, data_len, 0);
     if (sent_bytes < 0) {
-    // error
+        perror("error sending to server");
+        close(sock);
+        return 1;
     }
 
     char buffer[4096];
-    int expected_data_len = sizeof(buffer);
-    // Wait for and receive the Echo response from the server
-    int read_bytes = recv(sock, buffer, expected_data_len, 0);
+    // Wait for and receive the Echo response from the server.
+    // Leave room for the '\0': recv() does not terminate the string.
+    ssize_t read_bytes = recv(sock, buffer, sizeof(buffer) - 1, 0);
     if (read_bytes == 0) {
-    // connection is closed
+        cout << "server closed the connection" << endl;
     }
     else if (read_bytes < 0) {
-    // error
+        perror("error reading from server");
     }
     else {
-        cout << buffer;
+        buffer[read_bytes] = '\0';
+        cout << buffer << endl;
     }
     // Close the socket to end the session
     close(sock);
-
 
     return 0;
 }

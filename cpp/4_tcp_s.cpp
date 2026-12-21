@@ -15,6 +15,7 @@ int main() {
     int sock = socket(AF_INET, SOCK_STREAM, 0);
     if (sock < 0) {
         perror("error creating socket");
+        return 1;
     }
     // Configure the server address structure to listen on any interface
     struct sockaddr_in sin;
@@ -25,41 +26,46 @@ int main() {
     // Bind the socket to the port and address
     if (bind(sock, (struct sockaddr *) &sin, sizeof(sin)) < 0) {
         perror("error binding socket");
+        close(sock);
+        return 1;
     }
     // Set the socket to listen mode with a queue limit of 5 pending connections
     if (listen(sock, 5) < 0) {
         perror("error listening to a socket");
+        close(sock);
+        return 1;
     }
     struct sockaddr_in client_sin;
-    unsigned int addr_len = sizeof(client_sin);
+    socklen_t addr_len = sizeof(client_sin);
     // Accept blocks until a client connects, creating a new socket for the session
-    int client_sock = accept(sock,  (struct sockaddr *) &client_sin,  &addr_len);
-
+    int client_sock = accept(sock, (struct sockaddr *) &client_sin, &addr_len);
     if (client_sock < 0) {
         perror("error accepting client");
+        close(sock);
+        return 1;
     }
     char buffer[4096];
-    // Receive data from the specific client socket
-    int expected_data_len = sizeof(buffer);
-    int read_bytes = recv(client_sock, buffer, expected_data_len, 0);
+    // Receive data from the specific client socket.
+    // Leave room for the '\0': recv() does not terminate the string.
+    ssize_t read_bytes = recv(client_sock, buffer, sizeof(buffer) - 1, 0);
     if (read_bytes == 0) {
-    // connection is closed
+        cout << "client closed the connection" << endl;
     }
     else if (read_bytes < 0) {
-    // error
+        perror("error reading from client");
     }
     else {
-        cout << buffer;
-    }
-    // Echo the received data back to the connected client
-    int sent_bytes = send(client_sock, buffer, read_bytes, 0);
-    if (sent_bytes < 0) {
-        perror("error sending to client");
+        buffer[read_bytes] = '\0';
+        cout << buffer << endl;
+        // Echo the received data back to the connected client
+        ssize_t sent_bytes = send(client_sock, buffer, (size_t) read_bytes, 0);
+        if (sent_bytes < 0) {
+            perror("error sending to client");
+        }
     }
     // Properly close both the active client session and the listener socket
     close(client_sock);
     close(sock);
-
 
     return 0;
 }

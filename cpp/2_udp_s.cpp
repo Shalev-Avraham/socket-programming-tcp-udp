@@ -14,6 +14,7 @@ int main() {
     int sock = socket(AF_INET, SOCK_DGRAM, 0);
     if (sock < 0) {
         perror("error creating socket");
+        return 1;
     }
     // Initialize the server address structure and set IP to listen on all interfaces (INADDR_ANY)
     struct sockaddr_in sin;
@@ -24,18 +25,24 @@ int main() {
     // Bind the socket to the specified port and address
     if (bind(sock, (struct sockaddr *) &sin, sizeof(sin)) < 0) {
         perror("error binding to socket");
+        close(sock);
+        return 1;
     }
     struct sockaddr_in from;
-    unsigned int from_len = sizeof(struct sockaddr_in);
+    socklen_t from_len = sizeof(from);
     char buffer[4096];
-    // Wait and receive data from a client, storing sender information in 'from'
-    int bytes = recvfrom(sock, buffer, sizeof(buffer), 0, (struct sockaddr *) &from, &from_len);
+    // Wait and receive data from a client, storing sender information in 'from'.
+    // Leave room for the '\0': a datagram is not a C string.
+    ssize_t bytes = recvfrom(sock, buffer, sizeof(buffer) - 1, 0, (struct sockaddr *) &from, &from_len);
     if (bytes < 0) {
         perror("error reading from socket");
+        close(sock);
+        return 1;
     }
+    buffer[bytes] = '\0';
     cout << "The client sent: " << buffer << endl;
     // Echo the received message back to the sender
-    int sent_bytes = sendto(sock, buffer, bytes, 0, (struct sockaddr *) &from, sizeof(from));
+    ssize_t sent_bytes = sendto(sock, buffer, (size_t) bytes, 0, (struct sockaddr *) &from, from_len);
     if (sent_bytes < 0) {
         perror("error writing to socket");
     }

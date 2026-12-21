@@ -16,6 +16,7 @@ int main() {
     int sock = socket(AF_INET, SOCK_DGRAM, 0);
     if (sock < 0) {
         perror("error creating socket");
+        return 1;
     }
     // Define the destination server's address. inet_addr converts string IP to binary.
     struct sockaddr_in sin;
@@ -25,21 +26,26 @@ int main() {
     sin.sin_port = htons(port_no);
 
     char data[] = "hello";
-    int data_len = sizeof(data);
+    size_t data_len = strlen(data);
     // sendto() sends the "hello" message directly to the server's IP and Port.
-    int sent_bytes = sendto(sock, data, data_len, 0, (struct sockaddr *) &sin, sizeof(sin));
+    ssize_t sent_bytes = sendto(sock, data, data_len, 0, (struct sockaddr *) &sin, sizeof(sin));
     if (sent_bytes < 0) {
         perror("error writing to socket");
+        close(sock);
+        return 1;
     }
 
     struct sockaddr_in from;
-    unsigned int from_len = sizeof(struct sockaddr_in);
+    socklen_t from_len = sizeof(from);
     char buffer[4096];
-    // Wait for the server's Echo response.
-    int bytes = recvfrom(sock, buffer, sizeof(buffer), 0, (struct sockaddr *) &from, &from_len);
+    // Wait for the server's Echo response. Leave room for the '\0'.
+    ssize_t bytes = recvfrom(sock, buffer, sizeof(buffer) - 1, 0, (struct sockaddr *) &from, &from_len);
     if (bytes < 0) {
         perror("error reading from socket");
+        close(sock);
+        return 1;
     }
+    buffer[bytes] = '\0';
 
     cout << "The server sent: " << buffer << endl;
 

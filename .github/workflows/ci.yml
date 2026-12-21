@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  cpp-loopback:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build with warnings as errors
+        run: |
+          for f in cpp/*.cpp; do
+            g++ -std=c++17 -Wall -Wextra -Werror "$f" -o "build_$(basename "$f" .cpp)"
+          done
+      - name: TCP echo round trip
+        run: |
+          ./build_4_tcp_s > server.log & sleep 1
+          ./build_4_tcp_c | tee client.log
+          wait
+          grep -q "Im a message" client.log && grep -q "Im a message" server.log
+      - name: UDP echo round trip
+        run: |
+          ./build_2_udp_s > server.log & sleep 1
+          ./build_2_udp_c | tee client.log
+          wait
+          grep -q "The server sent: hello" client.log
+
+  python-loopback:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: UDP round trip
+        run: |
+          python3 python/1_udp_s.py & sleep 1
+          timeout 5 python3 python/1_udp_c.py | tee client.log
+          grep -q HELLO client.log
+      - name: TCP round trip
+        run: |
+          python3 python/3_tcp_s.py & sleep 1
+          printf 'hi\nquit\n' | timeout 5 python3 python/3_tcp_c.py | tee client.log
+          grep -q "Server processed: HI" client.log
